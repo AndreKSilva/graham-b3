@@ -39,6 +39,7 @@ td.good,td.bad,td.blue,td.yel{color:#000}
 <label>Ordenar por<select id="f"><option value="a">Graham atualizado (25×1)</option><option value="c">Graham clássico (15×1,5)</option></select></label>
 <label>Filtro de qualidade<select id="q"><option value="1">Ligado (para PUT)</option><option value="0">Desligado</option></select></label>
 <button id="all" class="g">Atualizar todos</button>
+<button id="clr" class="g">Limpar filtros</button>
 <label>Carregar as mais negociadas<input id="lim" type="number" min="1" max="400" value="50" style="width:80px"></label>
 <button id="top">Carregar lista</button>
 </div>
@@ -87,6 +88,7 @@ function pass(x){
  }
  return true;
 }
+function clearFilters(){S.flt={};document.querySelectorAll(".fr input").forEach(i=>i.value="");save();render()}
 function buildFilters(){
  const tr=document.createElement("tr");tr.className="fr";
  [null,"t","p","lpa","vpa","pl","pvp","dy","roe","ml","dl",null,"mc",null,"ma","clr"].forEach(k=>{
@@ -97,7 +99,7 @@ function buildFilters(){
    th.appendChild(i);
   }else if(k==="clr"){
    const b=document.createElement("button");b.className="g";b.textContent="Limpar";b.title="Limpar filtros";
-   b.onclick=()=>{S.flt={};document.querySelectorAll(".fr input").forEach(i=>i.value="");save();render()};
+   b.onclick=clearFilters;
    th.appendChild(b);
   }else if(k){
    const cur=(S.flt&&S.flt[k])||{};
@@ -182,6 +184,7 @@ $("add").onclick=()=>{
  if(!S.rows[t])S.rows[t]={};save();render();$("nt").value="";buscar([t]);
 };
 $("nt").onkeydown=e=>{if(e.key==="Enter")$("add").click()};
+$("clr").onclick=clearFilters;
 $("all").onclick=()=>buscar(Object.keys(S.rows));
 $("top").onclick=carregarTop;
 $("n").onchange=e=>{S.n=Math.max(1,parseInt(e.target.value)||20);save();render()};
@@ -190,4 +193,3 @@ $("q").onchange=e=>{S.q=e.target.value;save();render()};
 buildFilters();render();
 buscar(Object.keys(S.rows).filter(t=>S.rows[t].p==null));
 </script></body></html>
-

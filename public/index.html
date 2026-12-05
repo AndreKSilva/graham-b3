@@ -20,11 +20,13 @@ th,td{padding:5px 7px;text-align:right;border-bottom:1px solid var(--bd);white-s
 th{font-size:11px;color:var(--mut);font-weight:600;background:var(--card);position:sticky;top:0}
 td:nth-child(1),th:nth-child(1),td:nth-child(2),th:nth-child(2){text-align:left}
 td input{color:inherit;width:62px;text-align:right;padding:3px 5px;border-color:transparent;background:transparent}
-td input:focus,td input:hover{border-color:var(--bd);background:var(--bg)}
+td input:focus,td input:hover{border-color:#888;background:#fff;color:#000}
 tr.top td:nth-child(2){font-weight:700}
 tr.cut td{border-top:2px solid var(--ac)}
-td.good,td.bad,td.blue,td.yel,td.ok,td.warn{font-weight:700}
-.blue{color:var(--b)}.yel{color:var(--y)}.good{color:var(--g)}.ok{color:var(--o)}.warn{color:var(--w)}.bad{color:var(--r)}
+td.good,td.bad,td.blue,td.yel{font-weight:700}
+td.good{background:#b7e4c7}td.bad{background:#f5b5b0}td.blue{background:#b5d3f7}td.yel{background:#fbe7a1}
+td.good,td.bad,td.blue,td.yel{color:#000}
+.fr th{padding:3px 4px;font-weight:400}.fr input{width:44px;padding:3px 4px;font-size:11px;text-align:right}.fr input.t{width:70px;text-align:left}.fr button{padding:4px 8px;font-size:11px}
 .x{cursor:pointer;color:var(--mut)}
 .note{color:var(--mut);font-size:12px;margin-top:12px}
 </style></head><body>
@@ -41,6 +43,7 @@ td.good,td.bad,td.blue,td.yel,td.ok,td.warn{font-weight:700}
 <button id="top">Carregar lista</button>
 </div>
 <div id="st"></div>
+<div id="cnt" class="note" style="margin:0 0 6px"></div>
 <div class="w"><table><thead><tr>
 <th>#</th><th>Ativo</th><th>Cotação</th><th>LPA</th><th>VPA</th><th>P/L</th><th>P/VP</th><th>DY %</th><th>ROE %</th><th>Mg. líq. %</th><th>DL/EBITDA</th><th>Graham 15×1,5</th><th>MS</th><th>Graham 25×1</th><th>MS</th><th></th>
 </tr></thead><tbody id="tb"></tbody></table></div>
@@ -48,7 +51,7 @@ td.good,td.bad,td.blue,td.yel,td.ok,td.warn{font-weight:700}
 <script>
 const SEED="PETR4 VALE3 ITUB4 BBDC4 BBAS3 ABEV3 WEGE3 SUZB3 GGBR4 CMIG4 TAEE11 BBSE3 VIVT3 PRIO3 RENT3 ELET3 SANB11 CPLE6 JBSS3 EGIE3 CSNA3 USIM5 KLBN11 CSAN3 RAIL3".split(" ");
 const K=["p","lpa","vpa","pl","pvp","dy","roe","ml","dl"];
-let S={rows:{},n:20,f:"a",q:"1"};
+let S={rows:{},n:20,f:"a",q:"1",flt:{}};
 try{const r=localStorage.getItem("graham1");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 SEED.forEach(t=>{if(!S.rows[t])S.rows[t]={}});
 const $=id=>document.getElementById(id);
@@ -70,6 +73,47 @@ const cl={
  dl:v=>v==null?"":v<=3?"good":v<=5?"yel":"bad"
 };
 function td(tr,txt,c){const d=document.createElement("td");d.textContent=txt;if(c)d.className=c;tr.appendChild(d);return d}
+const pv=s=>{const v=parseFloat(String(s).replace(",","."));return isNaN(v)?null:v};
+function pass(x){
+ const f=S.flt||{};
+ if(f.t&&!x.t.includes(f.t))return false;
+ for(const k in f){
+  if(k==="t")continue;
+  const {min,max}=f[k];if(min==null&&max==null)continue;
+  const v=k==="mc"?(x.c.mc==null?null:x.c.mc*100):k==="ma"?(x.c.ma==null?null:x.c.ma*100):x.r[k];
+  if(v==null)return false;
+  if(min!=null&&v<min)return false;
+  if(max!=null&&v>max)return false;
+ }
+ return true;
+}
+function buildFilters(){
+ const tr=document.createElement("tr");tr.className="fr";
+ [null,"t","p","lpa","vpa","pl","pvp","dy","roe","ml","dl",null,"mc",null,"ma","clr"].forEach(k=>{
+  const th=document.createElement("th");
+  if(k==="t"){
+   const i=document.createElement("input");i.className="t";i.placeholder="ativo";i.value=(S.flt&&S.flt.t)||"";
+   i.oninput=()=>{const v=i.value.trim().toUpperCase();if(v)S.flt.t=v;else delete S.flt.t;save();render()};
+   th.appendChild(i);
+  }else if(k==="clr"){
+   const b=document.createElement("button");b.className="g";b.textContent="Limpar";b.title="Limpar filtros";
+   b.onclick=()=>{S.flt={};document.querySelectorAll(".fr input").forEach(i=>i.value="");save();render()};
+   th.appendChild(b);
+  }else if(k){
+   const cur=(S.flt&&S.flt[k])||{};
+   const mk=(ph,val,side)=>{
+    const i=document.createElement("input");i.placeholder=ph;i.setAttribute("inputmode","decimal");
+    i.value=val==null?"":String(val).replace(".",",");i.dataset.side=side;return i};
+   const a=mk("mín",cur.min,"min"),b=mk("máx",cur.max,"max");
+   const upd=()=>{const o={min:pv(a.value),max:pv(b.value)};
+    if(o.min==null&&o.max==null)delete S.flt[k];else S.flt[k]=o;save();render()};
+   a.oninput=upd;b.oninput=upd;
+   th.appendChild(a);th.appendChild(document.createElement("br"));th.appendChild(b);
+  }
+  tr.appendChild(th);
+ });
+ document.querySelector("thead").appendChild(tr);
+}
 function render(){
  $("n").value=S.n;$("f").value=S.f;$("q").value=S.q;
  const list=Object.keys(S.rows).map(t=>({t,r:S.rows[t],c:calc(S.rows[t])}));
@@ -78,7 +122,8 @@ function render(){
  const shown=S.q==="1"?withMs.filter(x=>x.c.qual):withMs;
  const rest=S.q==="1"?withMs.filter(x=>!x.c.qual):[];
  const tb=$("tb");tb.textContent="";
- const rows=[...shown,...rest,...noData];
+ const rows=[...shown,...rest,...noData].filter(pass);
+ $("cnt").textContent="Exibindo "+rows.length+" de "+list.length+" ativos"+(Object.keys(S.flt).length?" (filtros ativos)":"")+".";
  rows.forEach((x,i)=>{
   const tr=document.createElement("tr");
   if(i<S.n&&shown.includes(x))tr.className="top";
@@ -142,6 +187,7 @@ $("top").onclick=carregarTop;
 $("n").onchange=e=>{S.n=Math.max(1,parseInt(e.target.value)||20);save();render()};
 $("f").onchange=e=>{S.f=e.target.value;save();render()};
 $("q").onchange=e=>{S.q=e.target.value;save();render()};
-render();
+buildFilters();render();
 buscar(Object.keys(S.rows).filter(t=>S.rows[t].p==null));
 </script></body></html>
+
